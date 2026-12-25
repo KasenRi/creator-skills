@@ -21,7 +21,7 @@ description: >-
 - 抖音 CSV 文件路径（如社媒助手导出，常见列：`视频ID`、`视频链接`、`视频类型`、`视频描述`、`点赞量`、`收藏量`、`评论量`、`分享量`、`发布时间`、`视频时长`、`视频标签`、`达人昵称`、`所属合集`、`视频文件链接`、`音频文件链接`）
 - 工作目录 `<WORK_DIR>`（存放下载音频、切片、批次清单、转写文本、Markdown 文档与断点续传状态）
 - 飞书知识库父节点 `<WIKI_PARENT_TOKEN>`（支持裸 token 或完整飞书 `/wiki/...` 链接）
-- 可选：标题模式 `--title-mode douyin|likes`（默认 `douyin`，即 `抖音｜<标题>｜<aweme_id>`；`likes` 为 `<点赞数>赞 | <标题>｜<aweme_id>`）
+- 可选：标题模式 `--title-mode likes|douyin`（**默认 `likes`**，即 `<点赞数>赞 | <标题>｜<aweme_id>`，点赞数去千位逗号便于阅读与检索；传 `douyin` 可切回旧格式 `抖音｜<标题>｜<aweme_id>`）
 - 可选：筛选参数（`--min-likes`、`--types`、`--limit`、`--only-ids`、`--exclude-ids`）
 - 可选：飞书站点域名 `<FEISHU_DOMAIN>`（如 `https://your-org.feishu.cn`，仅用于拼装日志与状态表中的展示链接）
 
@@ -102,14 +102,14 @@ python3 scripts/prepare_csv_audio.py \
 ```bash
 python3 scripts/build_docs.py \
   --work-dir "<WORK_DIR>" \
-  --title-mode douyin \
+  --title-mode likes \
   --min-cps 1.5 \
   --strict
 ```
 
 - **标题模式**：
-  - `--title-mode douyin`：`抖音｜<简短标题>｜<aweme_id>`
-  - `--title-mode likes`：`<点赞数>赞 | <简短标题>｜<aweme_id>`
+  - `--title-mode likes`（**默认**）：`<点赞数>赞 | <简短标题>｜<aweme_id>`（点赞数去除千位逗号，例如 `123赞 | 视频标题｜<aweme_id>`）
+  - `--title-mode douyin`（旧格式，可选）：`抖音｜<简短标题>｜<aweme_id>`
 - **合并与清洗**：按 `segments_plan.json` 顺序合并各切片 `.txt`，剥离偶发的代码围栏与 `[00:00]` 时间戳，折叠多余空行；纯 BGM 条目统一输出 `[无明显人声/纯背景音乐]` 并标记 `bgm_only: true`。
 - **质量体检**：
   - 检查零缺失切片（`--strict` 下有缺失立即非零退出）。
@@ -180,11 +180,37 @@ python3 scripts/upload_to_feishu.py \
 3. **`wiki +node-list --page-all` 全量子节点数量核对**（加 `--check-children`）：
    - 核对父节点下实际子节点总数与 `docs_manifest.json` / `upload_state.json` 一致，防止漏传或重复建档。
 
+---
+
+## 6. 存量飞书子文档原地批量改名（可选）
+
+如果知识库中已有按旧格式（如 `抖音｜<标题>｜<aweme_id>`）创建的子文档，可用 `scripts/rename_wiki_titles.py` 原地批量改为 `<点赞数>赞 | <标题>｜<aweme_id>`，**不新建、不删除、不改动正文**：
+
+```bash
+# 先校验并预览（不调 API）
+python3 scripts/rename_wiki_titles.py --work-dir "<WORK_DIR>" --dry-run
+
+# 建议先单篇冒烟测试，核对侧边栏标题与文档内 <title> 同步且正文无损
+python3 scripts/rename_wiki_titles.py --work-dir "<WORK_DIR>" --limit 1
+
+# 全量执行并同步本地 upload_state.json / docs_manifest.json / 可选索引 Markdown
+python3 scripts/rename_wiki_titles.py \
+  --work-dir "<WORK_DIR>" \
+  --index-md "<OPTIONAL_INDEX_MD>" \
+  --old-prefix "抖音｜" \
+  --as-identity user
+```
+
+机制说明：
+- 底层调用 `lark-cli drive +update-title --as user --url <wiki_url> --title <new_title> --format json`，实测可**自动同步更新知识库节点标题与文档内 `<title>`**，正文内容保持不变。
+- 默认 `0.4s` 请求间隔，遇到 `99991400` / `429` / `5xx` / 超时自动指数退避重试，进度原子写入 `<WORK_DIR>/rename_state.json` 支持断点续传。
+- 全量完成后自动将原文件备份至 `<WORK_DIR>/backup_before_rename/`，再同步更新 `upload_state.json`、`docs_manifest.json` 及可选 `--index-md`（表格单元格内的 `|` 会自动转义为 `\|`，避免 GFM 表格错列）。
+
 ## 汇报清单
 
 完成后向用户汇报：
 - CSV 总条数、筛选后条数、实际补抽音轨条数
 - 切片总数、纯 BGM 条数（`[无明显人声/纯背景音乐]`）、低语速告警条目（字/秒 < 阈值）
-- 飞书入库成功/跳过/失败数、父节点实际子节点核对结果
+- 飞书入库成功/跳过/失败数、父节点实际子节点核对结果（如有批量改名，一并汇报改名成功/失败数与格式校验结果）
 - 抽样或清单化的飞书文档链接及原视频链接
 - 任何偏差或需人工复核的条目

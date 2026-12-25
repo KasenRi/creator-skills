@@ -80,9 +80,9 @@ def main() -> None:
     parser.add_argument("--collect-date", default=dt.date.today().isoformat(), help="Collect date label YYYY-MM-DD (default: today).")
     parser.add_argument(
         "--title-mode",
-        choices=("douyin", "likes"),
-        default="douyin",
-        help="Doc title format: 'douyin' => 抖音｜<title>｜<id>; 'likes' => <likes>赞 | <title>｜<id>.",
+        choices=("likes", "douyin"),
+        default="likes",
+        help="Doc title format (default: 'likes' => <likes>赞 | <title>｜<id>; 'douyin' => 抖音｜<title>｜<id>).",
     )
     parser.add_argument("--title-max-len", type=int, default=32, help="Max length of title snippet (default: 32).")
     parser.add_argument(
