@@ -23,6 +23,9 @@ npx skills add KasenRi/creator-skills --skill asr-transcript-breakdown -y -g
 # 抖音关键词采集 + 下载 + 转写 + 飞书知识库入库
 npx skills add KasenRi/creator-skills --skill douyin-collect-to-feishu -y -g
 
+# 抖音 CSV + AGY 并行子会话音频转写 + 飞书纯文案剪藏（免 CDP、免外部转写 API）
+npx skills add KasenRi/creator-skills --skill douyin-csv-to-feishu-agy -y -g
+
 # 浏览器 HLS 回放抓取与无损 MP4 合并校验
 npx skills add KasenRi/creator-skills --skill browser-hls-download -y -g
 
@@ -39,7 +42,7 @@ npx skills add KasenRi/creator-skills --skill xiaoyunque -y -g
 
 ```mermaid
 flowchart LR
-    A["素材采集 / 回放捕获<br/>douyin-collect-to-feishu<br/>browser-hls-download"] --> B["ASR 清洗与结构拆解<br/>asr-transcript-breakdown"]
+    A["素材采集 / 回放捕获<br/>douyin-collect-to-feishu<br/>douyin-csv-to-feishu-agy<br/>browser-hls-download"] --> B["ASR 清洗与结构拆解<br/>asr-transcript-breakdown"]
     B --> C["AI 视频规划与生成<br/>updream / xiaoyunque"]
 ```
 
@@ -57,7 +60,8 @@ flowchart LR
 
 | Skill | 路径 | 功能简介 | 依赖 / 备注 |
 |---|---|---|---|
-| **`douyin-collect-to-feishu`** | [`skills/douyin-collect-to-feishu`](skills/douyin-collect-to-feishu/SKILL.md) | 按关键词在已登录浏览器采集抖音视频、按点赞筛选与随机抽样、下载校验、分段转写，并在飞书知识库父节点下自动建子文档（含可播放视频） | 源仓库：[KasenRi/douyin-collect-to-feishu](https://github.com/KasenRi/douyin-collect-to-feishu) |
+| **`douyin-collect-to-feishu`** | [`skills/douyin-collect-to-feishu`](skills/douyin-collect-to-feishu/SKILL.md) | 按关键词在已登录浏览器（CDP）采集抖音视频、按点赞筛选与随机抽样、下载校验、调用 Gemini 兼容接口分段转写，并在飞书知识库父节点下自动建子文档（含可播放视频） | 适合实时搜索与内嵌视频；源仓库：[KasenRi/douyin-collect-to-feishu](https://github.com/KasenRi/douyin-collect-to-feishu) |
+| **`douyin-csv-to-feishu-agy`** | [`skills/douyin-csv-to-feishu-agy`](skills/douyin-csv-to-feishu-agy/SKILL.md) | `douyin-collect-to-feishu` 的 **AGY / CSV 变体**：读取社媒助手等导出的抖音 CSV 直链，并发下载并检测截断自动补抽切片，利用 AGY 并行子会话直接读 mp3 转写并做反幻觉与密度体检，幂等写入飞书知识库纯文案子文档（含原视频链接）并逐篇读回校验 | 适合批量归档 CSV 清单、免 CDP 浏览器与第三方转写 API；依赖 `ffmpeg` / `ffprobe` / [`lark-cli`](https://github.com/larksuite/cli) |
 | **`browser-hls-download`** | [`skills/browser-hls-download`](skills/browser-hls-download/SKILL.md) | 从已登录浏览器提取 HLS 回放播放清单，使用 aria2 断点续传并无损合并、校验成品 MP4，支持跨机迁移下载 | 源仓库：[KasenRi/browser-hls-download-skill](https://github.com/KasenRi/browser-hls-download-skill) |
 
 ### 3. AI 视频镜头生成与质检
@@ -87,6 +91,9 @@ creator-skills/
     ├── douyin-collect-to-feishu/
     │   ├── SKILL.md
     │   ├── .env.example
+    │   └── scripts/
+    ├── douyin-csv-to-feishu-agy/
+    │   ├── SKILL.md
     │   └── scripts/
     ├── updream/
     │   ├── SKILL.md
