@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-视频文稿-游戏直播教学 v2 体检脚本 (lint_script.py)
+视频文稿-游戏直播教学 v2.1 体检脚本 (lint_script.py)
 
 只拦机械错误，其余全部是提示：
   硬错（返回 1）：空稿、Markdown 符号残留（**、行首 #、>、-、|）。
-  提示（默认返回 0）：要点序号重复或跳号、要点句超过 10 字、疑似留余地的话、收益说法、
-                      要点块段尾语气词、正文中途求赞、超长气口、长括号注释、斜杠、重复标点、违和称呼。
+  提示（默认返回 0）：高频疲劳套话（自我背书/旧模板口癖/复读评论区结尾）、要点序号重复或跳号、
+                      要点句超过 10 字、疑似留余地的话、收益说法、要点块段尾语气词、正文中途求赞、
+                      超长气口、长括号注释、斜杠、重复标点、违和称呼。
   作者的序号写法很杂（“第二个雷点：”“第四点就是”“第二种，”，一篇里还可能有两组序号），
-  所以序号只做提示。
+  贴原清单体也不拆独立小标题，所以序号与要点句长度只做提示。
   加 --strict 时提示也返回 1。
 
-提示只是让人看一眼，作者自己的口头词、示范台词、故意反差都可以放行。
-本脚本不替代四级大纲、举例和逐句念稿情绪曲线的人工判断。
+提示只是让人看一眼：对标原稿自带的松弛口语词、示范台词、故意反差均可放行；
+但非原稿自带、用户未指定的 [疲劳套话] 必须清理。
 """
 import argparse
 import re
@@ -24,6 +25,19 @@ CN_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 
 # 行首的要点序号：第一点，/ 第二步：/ 第三， / 第1条、
 POINT_RE = re.compile(
     r"^\s*第([一二三四五六七八九十]{1,3}|\d{1,2})(点|步|条|招|板斧|种|个[^\s，,：:、]{0,2})?\s*(?:[，,：:、]|就是)\s*(.*)$"
+)
+
+# 高频疲劳套话黑名单（注意“五六年”仅匹配自我资历背书语境，防误伤“某游戏运营了五六年”等正常行业表述）
+CLICHE_RE = re.compile(
+    r"(?:做|干|入行|深耕)[^，,。！？!?\n]{0,8}五六年"
+    r"|(?:做|干|入行|深耕)了?五六年(?:的)?(?:直播|运营|这行|主播)"
+    r"|带过[^，,。！？!?\n]{0,10}七八百"
+    r"|没有一千[，,、\s]*也有七八百"
+    r"|作为一个老运营|从老运营的视角|我们内部带新手起号"
+    r"|醒醒吧(?:兄弟)?"
+    r"|今晚开播就能用上|大全套全部给你|告别个位数在线"
+    r"|(?:打|发|留)在?评论区[，,\s]*我来帮你(?:看|解决)"
+    r"|卡在哪一(?:步|关)[^。！？!?\n]{0,16}(?:打|发|留)在?评论区"
 )
 
 HEDGE_RE = re.compile(
@@ -140,7 +154,7 @@ def lint(text: str, max_clause: int, max_headline: int):
         h = headline_of(p[3])
         u = units(h)
         if u > max_headline:
-            hints.append(f"[L{p[0]} 要点句偏长] 「{h}」约 {u} 字（建议 ≤{max_headline}，不算序号和标点）")
+            hints.append(f"[L{p[0]} 要点句偏长] 「{h}」约 {u} 字（建议 ≤{max_headline}，贴原清单体可放行）")
 
     # 4. 要点块段尾
     for name, a, b in blocks:
@@ -162,6 +176,10 @@ def lint(text: str, max_clause: int, max_headline: int):
         in_ending = i >= ending_start
         if MD_RE.search(ln):
             errors.append(f"[L{i} Markdown 残留] 「{ln.strip()[:24]}」口播念不出来")
+        for m in CLICHE_RE.finditer(ln):
+            hints.append(
+                f"[L{i} 疲劳套话] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())} → 原稿无此话或用户未指定时严禁机械硬塞"
+            )
         for m in HEDGE_RE.finditer(ln):
             hints.append(f"[L{i} 疑似留余地] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())}")
         for m in INCOME_RE.finditer(ln):
@@ -196,7 +214,7 @@ def lint(text: str, max_clause: int, max_headline: int):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="游戏直播教学口播稿体检（v2：只拦机械错误）")
+    ap = argparse.ArgumentParser(description="游戏直播教学口播稿体检（v2.1：只拦机械错误 + 疲劳套话告警）")
     ap.add_argument("file", type=Path)
     ap.add_argument("--max-clause", type=int, default=24, help="单个气口的提示阈值（默认 24 字）")
     ap.add_argument("--max-headline", type=int, default=10, help="要点句的提示阈值（默认 10 字）")
@@ -222,7 +240,7 @@ def main() -> int:
         for e in errors:
             print(f"  ✗ {e}")
     if hints:
-        print(f"\n[看一眼 x{len(hints)}]（作者口头词、示范台词、故意反差可放行）")
+        print(f"\n[看一眼 x{len(hints)}]（原稿口语词、示范台词、故意反差可放行；非原稿自带的疲劳套话必须清掉）")
         for h in hints:
             print(f"  ! {h}")
     if infos:
