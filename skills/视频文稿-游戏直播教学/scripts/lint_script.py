@@ -1,150 +1,240 @@
 #!/usr/bin/env python3
 """
-视频文稿-游戏直播教学 底线自动体检脚本 (lint_script.py)
-用途：对最终口播定稿做客观机械初筛（书面语黑名单、违和尴尬称呼、超长憋气分句、中途断流讨赞词、不可念符号）。
-注意：本脚本仅做底线排雷，不能替代 AI Agent 的三级大纲映射与逐句 [视频念稿] 情绪曲线语义分析。
+视频文稿-游戏直播教学 v2 体检脚本 (lint_script.py)
+
+只拦机械错误，其余全部是提示：
+  硬错（返回 1）：空稿、Markdown 符号残留（**、行首 #、>、-、|）。
+  提示（默认返回 0）：要点序号重复或跳号、要点句超过 10 字、疑似留余地的话、收益说法、
+                      要点块段尾语气词、正文中途求赞、超长气口、长括号注释、斜杠、重复标点、违和称呼。
+  作者的序号写法很杂（“第二个雷点：”“第四点就是”“第二种，”，一篇里还可能有两组序号），
+  所以序号只做提示。
+  加 --strict 时提示也返回 1。
+
+提示只是让人看一眼，作者自己的口头词、示范台词、故意反差都可以放行。
+本脚本不替代四级大纲、举例和逐句念稿情绪曲线的人工判断。
 """
 import argparse
 import re
 import sys
 from pathlib import Path
 
-WRITTEN_BLACKLIST = {
-    "方法论": "职场书面黑话 → 建议换为：跑通的路子 / 现成的打法 / 套路",
-    "确定感": "心理学书面词 → 建议换为：心里有底 / 准信儿 / 踏实底气",
-    "内容组织力": "教培书面词 → 建议换为：会不会挑活儿攒片子 / 把素材剪出彩",
-    "组织力测试": "教培书面词 → 建议换为：测你会不会挑素材攒片子",
-    "冗长": "纯书面词 → 建议换为：老长一段 / 又长又碎",
-    "兼顾": "偏公文书面语 → 建议换为：两头都得占 / 两头都得顾上",
-    "无法": "书面否定词 → 建议换为：……不了 / 没法……",
-    "终究": "文艺书面词 → 建议换为：说到底",
-    "终归": "偏书面词 → 建议换为：说到底",
-    "消耗更小": "心理报告腔 → 建议换为：干着没那么心累 / 不折腾人",
-    "成就感更高": "心理报告腔 → 建议换为：越干越来劲 / 更有劲儿",
-    "诸多": "文言书面词 → 建议换为：好多 / 一大堆",
-    "旨在": "公文词 → 建议换为：就是为了",
-    "而言": "书面虚词 → 建议换为：来说",
-    "不仅如此": "书面连词 → 建议换为：而且 / 更要命的是",
-    "赋能": "互联网黑话 → 严禁使用",
-    "抓手": "互联网黑话 → 严禁使用",
-    "颗粒度": "互联网黑话 → 严禁使用",
-    "底层逻辑": "谨慎使用 → 对精神小伙优先说：说白了背后的死规矩 / 门道",
-    "进行测试": "公文动宾结构 → 建议换为：直接测 / 做个测试",
-    "进行对比": "公文动宾结构 → 建议换为：拿来比一比 / 一对照",
-    "进行调整": "公文动宾结构 → 建议换为：调一下",
-    "直播道路": "朗诵鸡汤腔 → 建议换为：搞米的路子 / 自己的道",
-}
+CN_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+             "六": 6, "七": 7, "八": 8, "九": 9}
 
-CRINGE_TERMS = {
-    "宝宝": "严重违背 [18~24岁精神小伙] 对象感，面对面极度尴尬 → 换为：兄弟 / 你",
-    "宝子": "严重违背对象感 → 换为：兄弟 / 你",
-    "集美": "严重违背对象感 → 严禁使用",
-    "亲们": "客服腔 → 严禁使用",
-    "小伙伴们": "少儿节目腔 → 换为：兄弟们 / 大伙儿",
-    "各位观众": "播音主持腔 → 严禁使用",
-    "柴柴": "幼态自称违背老哥平视对话感 → 换为：我 / 哥",
-}
+# 行首的要点序号：第一点，/ 第二步：/ 第三， / 第1条、
+POINT_RE = re.compile(
+    r"^\s*第([一二三四五六七八九十]{1,3}|\d{1,2})(点|步|条|招|板斧|种|个[^\s，,：:、]{0,2})?\s*(?:[，,：:、]|就是)\s*(.*)$"
+)
 
-MID_INTERRUPT_PATTERNS = [
-    (r"干货比较长", "违背黄金开头【快速/简单】原则，极易吓跑受众"),
-    (r"先把点赞", "开头/中途未给价值先讨赞，打断留存"),
-    (r"单独再出一期|单出一期", "正文中途跑题预告，打断当前干货情绪流"),
-]
-
-UNREADABLE_SYMBOLS = [
-    (r"[（(][^）)]+[）)]", "含括号注释（口播念不出来，须化入正文或删去舞台提示）"),
-    (r"(?<![A-Za-z0-9])/(?![A-Za-z0-9])", "含斜杠并列符（口播须改为‘或者’‘和’或顿号）"),
-]
+HEDGE_RE = re.compile(
+    r"最好|也许|或许|我觉得|个人觉得|个人建议|因人而异|不好说|不敢打包票|仅供参考|说不定|大概率|"
+    r"应该是吧|我也没整明白|我也不太懂|我也没整太通透|失败主播|可能"
+)
+INCOME_RE = re.compile(
+    r"月入|年入|日入|收入|收益|变现|回本|月薪|提现|分成|能赚\S{0,4}[钱万千]|赚了\S{0,4}[钱万千]|\d+\s*万"
+)
+CTA_RE = re.compile(r"点赞|收藏|三连|点个关注|点点关注|求关注|求个关注")
+CRINGE_RE = re.compile(r"宝宝|宝子|柴柴|亲们|小伙伴们|集美")
+TRAIL_PARTICLE_RE = re.compile(r"(对吧|好吧|对不对|是不是|然后|啊|吧|呀|嘛|哈)[。！？!?…~～\s]*$")
+MD_RE = re.compile(r"^\s*(#{1,6}\s|>\s?|[-*]\s|\|)|\*\*")
+PAREN_RE = re.compile(r"[（(]([^）)]*)[）)]")
+SLASH_RE = re.compile(r"(?<![A-Za-z0-9])/(?![A-Za-z0-9])")
+DUP_PUNCT_RE = re.compile(r"[，,]{2,}|[、]{2,}|。[，,]|[，,]。")
 
 CLAUSE_SPLIT_RE = re.compile(r"[，,。！？!?；;：:—…\n]+")
-STRIP_PUNCT_RE = re.compile(r"[\s，,。！？!?；;：:“”\"'‘’—…·《》、\-]+")
+STRIP_RE = re.compile(r"[\s，,。！？!?；;：:“”\"'‘’—…·《》、（）()\-~～]+")
+
+SPEECH_RATE_PER_MIN = 320  # 作者实测：EPL-12 1267 字 / 234.8 秒
 
 
-def count_spoken_units(text: str) -> int:
-    """粗算口播音节长度：每个汉字算1，连续英文/数字词组按2个音节估算。"""
-    cleaned = STRIP_PUNCT_RE.sub("", text)
+def cn_to_int(s: str) -> int:
+    if s.isdigit():
+        return int(s)
+    if s == "十":
+        return 10
+    if s.startswith("十"):
+        return 10 + CN_DIGITS.get(s[1], 0)
+    if "十" in s:
+        a, _, b = s.partition("十")
+        return CN_DIGITS.get(a, 0) * 10 + (CN_DIGITS.get(b, 0) if b else 0)
+    return CN_DIGITS.get(s, 0)
+
+
+def units(text: str) -> int:
+    """估算口播长度：汉字算 1，连续字母数字算 2。"""
+    cleaned = STRIP_RE.sub("", text)
     ascii_tokens = re.findall(r"[A-Za-z0-9.]+", cleaned)
-    non_ascii = re.sub(r"[A-Za-z0-9.]+", "", cleaned)
-    return len(non_ascii) + 2 * len(ascii_tokens)
+    return len(re.sub(r"[A-Za-z0-9.]+", "", cleaned)) + 2 * len(ascii_tokens)
 
 
-def lint_text(text: str, max_clause_units: int = 24) -> tuple[list[str], list[str]]:
+def snippet(line: str, start: int, end: int, pad: int = 8) -> str:
+    a, b = max(0, start - pad), min(len(line), end + pad)
+    return ("…" if a else "") + line[a:b] + ("…" if b < len(line) else "")
+
+
+def headline_of(rest: str) -> str:
+    m = re.search(r"[。！？!?]", rest)
+    return rest[: m.start()] if m else rest
+
+
+def lint(text: str, max_clause: int, max_headline: int):
     errors: list[str] = []
-    warnings: list[str] = []
+    hints: list[str] = []
+    infos: list[str] = []
 
-    paragraphs = [p.strip() for p in text.splitlines() if p.strip()]
-    if not paragraphs:
-        errors.append("文稿为空！")
-        return errors, warnings
+    lines = [ln.rstrip() for ln in text.splitlines()]
+    numbered = [(i, ln) for i, ln in enumerate(lines, 1) if ln.strip()]
+    if not numbered:
+        return ["文稿为空"], hints, infos, {}
 
-    for idx, para in enumerate(paragraphs, start=1):
-        for term, reason in CRINGE_TERMS.items():
-            if term in para:
-                errors.append(f"[P{idx} 对象感硬错] 命中违和称呼「{term}」：{reason}")
+    # 1. 找要点序号：取出现最多的那一种后缀（点/步/……），避免把要点内部的“第一，第二，”当成要点
+    cands = []
+    for i, ln in numbered:
+        m = POINT_RE.match(ln)
+        if m:
+            cands.append((i, cn_to_int(m.group(1)), m.group(2) or "", m.group(3)))
+    points = []
+    if cands:
+        counts: dict[str, int] = {}
+        for c in cands:
+            counts[c[2]] = counts.get(c[2], 0) + 1
+        best = max(counts, key=lambda k: (counts[k], k != ""))
+        points = [c for c in cands if c[2] == best]
+        # 作者会混用“第二，”和“第三点，”：别的写法只用来补主序列缺的号
+        have = {p[1] for p in points}
+        for c in cands:
+            if c[2] != best and c[1] not in have and 0 < c[1] <= len(points) + 1:
+                points.append(c)
+                have.add(c[1])
+        points.sort(key=lambda c: c[0])
+        nums = [p[1] for p in points]
+        seen = set()
+        for p in points:
+            if p[1] in seen:
+                hints.append(f"[L{p[0]} 序号重复] 第{p[1]} 出现了不止一次（一篇里有两组序号时可放行）")
+            seen.add(p[1])
+        expected = list(range(1, len(set(nums)) + 1))
+        if sorted(set(nums)) != expected:
+            hints.append(f"[序号跳号] 要点序号是 {sorted(set(nums))}，应为 {expected}")
 
-        for term, reason in WRITTEN_BLACKLIST.items():
-            if term in para:
-                warnings.append(f"[P{idx} 书面语/黑话警告] 命中「{term}」：{reason}")
+    # 2. 分块：开头 / 各要点 / 结尾（末尾连续含求赞、评论、下一期的行）
+    ending_start = len(lines) + 1
+    for i, ln in reversed(numbered):
+        if CTA_RE.search(ln) or re.search(r"评论区|下一期|下期", ln):
+            ending_start = i
+        else:
+            break
+    if points and ending_start <= points[-1][0]:
+        ending_start = len(lines) + 1
+    blocks = []
+    first_point_line = points[0][0] if points else ending_start
+    blocks.append(("开头", 1, first_point_line - 1))
+    for k, p in enumerate(points):
+        end = (points[k + 1][0] - 1) if k + 1 < len(points) else ending_start - 1
+        blocks.append((f"第{p[1]}{p[2]}", p[0], end))
+    if ending_start <= len(lines):
+        blocks.append(("结尾", ending_start, len(lines)))
 
-        for pat, reason in UNREADABLE_SYMBOLS:
-            for m in re.finditer(pat, para):
-                errors.append(f"[P{idx} 口播符号硬错] 命中「{m.group(0)}」：{reason}")
+    # 3. 要点句长度
+    for p in points:
+        h = headline_of(p[3])
+        u = units(h)
+        if u > max_headline:
+            hints.append(f"[L{p[0]} 要点句偏长] 「{h}」约 {u} 字（建议 ≤{max_headline}，不算序号和标点）")
 
-        for pat, reason in MID_INTERRUPT_PATTERNS:
-            if re.search(pat, para):
-                errors.append(f"[P{idx} 断流/吓退硬错] 命中「{pat}」：{reason}")
+    # 4. 要点块段尾
+    for name, a, b in blocks:
+        if not name.startswith("第"):
+            continue
+        body = [ln for ln in lines[a - 1:b] if ln.strip()]
+        if not body:
+            hints.append(f"[{name} 空要点] 只有序号没有内容")
+            continue
+        last = body[-1].strip()
+        m = TRAIL_PARTICLE_RE.search(last)
+        if m:
+            hints.append(f"[{name} 段尾] 收在语气词「{m.group(1)}」上：「{last[-20:]}」→ 看看能不能落在判断、后果或包袱上")
+        elif not re.search(r"[。！？!?…”」]$", last):
+            hints.append(f"[{name} 段尾] 最后一句没有句末标点：「{last[-20:]}」")
 
-        # 非首尾段落检测中途讨赞
-        if 1 < idx < len(paragraphs):
-            if re.search(r"点赞|收藏|三连|点个关注", para):
-                warnings.append(f"[P{idx} 中途断流警告] 正文中段出现求赞/求关注词，建议收束到结尾段")
+    # 5. 逐行提示
+    for i, ln in numbered:
+        in_ending = i >= ending_start
+        if MD_RE.search(ln):
+            errors.append(f"[L{i} Markdown 残留] 「{ln.strip()[:24]}」口播念不出来")
+        for m in HEDGE_RE.finditer(ln):
+            hints.append(f"[L{i} 疑似留余地] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())}")
+        for m in INCOME_RE.finditer(ln):
+            hints.append(f"[L{i} 收益说法] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())} → 具体收益不写")
+        if not in_ending and i > first_point_line - 1:
+            for m in CTA_RE.finditer(ln):
+                hints.append(f"[L{i} 正文求赞] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())}（示范台词里的可放行）")
+        for m in CRINGE_RE.finditer(ln):
+            hints.append(f"[L{i} 违和称呼] 「{m.group(0)}」")
+        for m in PAREN_RE.finditer(ln):
+            inner = m.group(1).strip()
+            if units(inner) <= 6:
+                infos.append(f"[L{i} 舞台提示] {m.group(0)}")
+            else:
+                hints.append(f"[L{i} 长括号] {m.group(0)}：口播念不出来，化进正文或删掉")
+        for m in SLASH_RE.finditer(ln):
+            hints.append(f"[L{i} 斜杠] {snippet(ln, m.start(), m.end())}：改成“或者”“和”")
+        for m in DUP_PUNCT_RE.finditer(ln):
+            hints.append(f"[L{i} 重复标点] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())}")
+        for clause in CLAUSE_SPLIT_RE.split(PAREN_RE.sub("", ln)):
+            c = clause.strip()
+            if c and units(c) > max_clause:
+                hints.append(f"[L{i} 长气口] 约 {units(c)} 字不换气：「{c}」")
 
-        # 气口憋气长分句检测
-        for clause in CLAUSE_SPLIT_RE.split(para):
-            clause = clause.strip()
-            if not clause:
-                continue
-            units = count_spoken_units(clause)
-            if units > max_clause_units:
-                warnings.append(
-                    f"[P{idx} 憋气长分句警告] 单气口约 {units} 音节（阈值 {max_clause_units}）：「{clause}」→ 建议加气口或拆短"
-                )
-
-    return errors, warnings
+    stats = {
+        "lines": len(numbered),
+        "points": len(points),
+        "chars": units(text),
+        "blocks": [(n, a, b) for n, a, b in blocks],
+    }
+    return errors, hints, infos, stats
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="游戏直播教学口播文稿底线体检")
-    parser.add_argument("file", type=Path, help="待检口播稿路径")
-    parser.add_argument("--max-clause", type=int, default=24, help="单气口最大估算音节数（默认24）")
-    parser.add_argument("--strict", action="store_true", help="将警告也视为非零退出码")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="游戏直播教学口播稿体检（v2：只拦机械错误）")
+    ap.add_argument("file", type=Path)
+    ap.add_argument("--max-clause", type=int, default=24, help="单个气口的提示阈值（默认 24 字）")
+    ap.add_argument("--max-headline", type=int, default=10, help="要点句的提示阈值（默认 10 字）")
+    ap.add_argument("--strict", action="store_true", help="提示也返回非零")
+    args = ap.parse_args()
 
     if not args.file.is_file():
         print(f"找不到文件: {args.file}", file=sys.stderr)
         return 2
 
     text = args.file.read_text(encoding="utf-8")
-    errors, warnings = lint_text(text, max_clause_units=args.max_clause)
+    errors, hints, infos, stats = lint(text, args.max_clause, args.max_headline)
 
-    paras = [p.strip() for p in text.splitlines() if p.strip()]
-    char_count = len(STRIP_PUNCT_RE.sub("", text))
-    print(f"=== 口播稿体检报告: {args.file.name} ===")
-    print(f"自然段数: {len(paras)} | 纯字数(去标点): {char_count} | 预估正常语速时长: ~{char_count / 250:.1f} 分钟")
+    print(f"=== 口播稿体检: {args.file.name} ===")
+    if stats:
+        mins = stats["chars"] / SPEECH_RATE_PER_MIN
+        print(f"非空行 {stats['lines']} | 要点 {stats['points']} 个 | 约 {stats['chars']} 字 | "
+              f"按作者语速约 {mins:.1f} 分钟")
+        print("分块：" + "  ".join(f"{n}(L{a}-{b})" for n, a, b in stats["blocks"] if b >= a))
 
     if errors:
-        print(f"\n[硬性问题 x{len(errors)}]")
+        print(f"\n[必须改 x{len(errors)}]")
         for e in errors:
             print(f"  ✗ {e}")
-    if warnings:
-        print(f"\n[复核提示 x{len(warnings)}]")
-        for w in warnings:
-            print(f"  ! {w}")
+    if hints:
+        print(f"\n[看一眼 x{len(hints)}]（作者口头词、示范台词、故意反差可放行）")
+        for h in hints:
+            print(f"  ! {h}")
+    if infos:
+        print(f"\n[放行 x{len(infos)}]")
+        for s in infos:
+            print(f"  · {s}")
+    if not errors and not hints:
+        print("\n✓ 没有机械错误，也没有提示。")
+    elif not errors:
+        print("\n✓ 没有机械错误。")
 
-    if not errors and not warnings:
-        print("\n✓ 零硬错、零书面语/憋气告警，机械底线体检全部通过！")
-
-    if errors or (args.strict and warnings):
+    if errors or (args.strict and hints):
         return 1
     return 0
 
