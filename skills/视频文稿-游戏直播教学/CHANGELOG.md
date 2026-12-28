@@ -12,7 +12,26 @@
 | **`v2.0`** | `video-script-v2.0` | 历史冻结 | 升级四级大纲闭环（`要点→解释→举例→落锤`）与五条心法，放开作者自家口头词，只守两条合规边界（点名真人不编事实 / 不提具体收益数字），`lint_script.py` 仅对空稿与 Markdown 残留报错 |
 | **`v2.1`** | `video-script-v2.1` | 历史冻结 | 确立“当前对标原稿真实调性第一优先”与贴原/知识库续写双边界；新增强制【前置联网事实映射】门禁；新增 14 期飞书历史稿全量库与顶部《选题与案例去重索引表》“学神禁皮”分级读取及同步脚本 `sync_published_feishu.py`；新增疲劳套话 `CLICHE_RE`；飞书 `EPL-XX` 单层子页不套娃归档 |
 | **`v3.0`** | `video-script-v3.0` | 历史冻结 | 协同升级 `skills/asr-transcript-breakdown` 推出 6 大核心升级：双模型分工（Claude × Gemini Carbon）、嵌入模式二「结构拆解与逐句意图」子页、置顶真直播痛点等价对位原则、反套话/廉价黑话（`搞米/挣米`）与零破折号门禁、前置联网跨年升级、飞书三大固定坐标与两层双子页排期 |
-| **`v3.1`** | `video-script-v3.1` | 最新正式版 | 基于 `EPL-20`（清单体）与 `EPL-21`（故事推演体）实测反馈，**根治 AI 味回潮**、补齐 **6 条直播业务/逻辑失真红线**，并修复 **`asr-transcript-breakdown` 飞书表格漏列/空状态列与 `<span text-color>` 切碎词组 Bug**；同步已发历史库至 15 期（补齐 `EPL-18` 摘要） |
+| **`v3.1`** | `video-script-v3.1` | 历史冻结 | 基于 `EPL-20`（清单体）与 `EPL-21`（故事推演体）实测反馈，根治 AI 味回潮、补齐 6 条直播业务/逻辑失真红线，并修复 `asr-transcript-breakdown` 飞书表格漏列/空状态列与 `<span text-color>` 切碎词组 Bug；同步已发历史库至 15 期（补齐 `EPL-18` 摘要） |
+| **`v3.2`** | `video-script-v3.2` | 最新正式版 | 拉取飞书 `EPL-20` 大飞老师亲笔 12 条（1281 口播字）终稿对比 `v3.1` AI 初稿（17 条 2562 口播字），新增最高优先级语感真源 `references/大飞老师亲笔语感基准与删改刀法.md`、固化 5 条亲笔刀法，并校准 `lint_script.py`（放行账号标准转化收尾与 `无非`，新增 `--source` 原稿 `0.85～1.15` 倍防发胖门禁，亲笔稿 `--strict` 100% 通过） |
+
+---
+
+## `v3.2` 升级明细（源自 `EPL-20` 大飞老师亲笔 17 条→12 条精修实录）
+
+1. **新增最高优先级语感真源 `references/大飞老师亲笔语感基准与删改刀法.md`**：
+   - 在 `SKILL.md` 总则置顶声明：用词、详略、金句保真与删改尺度以本文件为最高裁决标准，高于一切通用规则。
+   - 完整归档修正 4 处纯打字笔误后的 `EPL-20` 亲笔 12 条终稿，并与 `v3.1` AI 17 条臃肿初稿做逐条 **Before vs After 删改对照**（揭示 AI 膨胀至原稿 `1.80x`、亲笔刀砍至 `0.90x` 的本质差距）。
+2. **固化【大飞老师 5 条亲笔刀法】**：
+   - **刀法一（原稿金句原样保真，禁改扁）**：原稿自带冷幽默或节奏重音的好句子 90% 原字原句保留，只换最小行业锚点词（`商家→俱乐部`、`发视频→做直播/做节目效果`），保住 `无非就是……` 等原稿自然词；
+   - **刀法二（砍掉软件/设备操作说明书与加戏，严控篇幅发胖）**：严禁往非设备教程稿塞软件/分屏/存储操作说明书与凑数举例；总字数严控在原稿 **`0.85～1.15` 倍**以内；清单体遇偏水/重复条目果断整条精简删除（如 17 条→12 条）；
+   - **刀法三（直播圈真行话直给，禁绕弯哄小白）**：直接用 `真人出镜`、`做节目效果`、`直播模式`、`俱乐部`、`互动率`、`进房率`、`ACU`、`停留时长`、`切片`；
+   - **刀法四（允许适度冷幽默人设软植入）**：复杂板块允许轻巧带 1 处冷幽默软钩子（如“找一个专业的人来咨询，就比如说某个大飞老师”），点到即止，禁老套资历自吹；
+   - **刀法五（恢复账号标准业务转化收尾）**：允许按需使用 `觉得有用，点个收藏关注。你正在播什么游戏？卡在哪一步了？发在评论区，我来帮你看。`。
+3. **校准 `scripts/lint_script.py`**：
+   - 移出并放行结尾转化钩子（`发/打在评论区，我来帮你看` / `卡在哪一步`）与原稿自然词 `无非`；
+   - 新增 `--source` / `--source-chars` 防发胖门禁（超过原稿 `1.15` 倍直接告警）与清单体单条均长防发胖提醒；
+   - 保持对资历自吹、`醒醒吧`、`搞米/挣米`、公文对偶/AI 腔与破折号的严格拦截；经验证修正笔误后的 `EPL-20` 亲笔 12 条全文跑 `lint_script.py --strict` 100% 零报错零提示通过。
 
 ---
 
@@ -43,6 +62,9 @@
 ### 1. 查看任意两版差异
 
 ```bash
+# 查看 v3.1 -> v3.2
+git diff video-script-v3.1 video-script-v3.2 -- skills/视频文稿-游戏直播教学
+
 # 查看 v3.0 -> v3.1（含协同升级的 asr-transcript-breakdown）
 git diff video-script-v3.0 video-script-v3.1 -- skills/视频文稿-游戏直播教学 skills/asr-transcript-breakdown
 
@@ -56,6 +78,9 @@ git diff video-script-v2.0 video-script-v2.1 -- skills/视频文稿-游戏直播
 ### 2. 一行切回任意旧版本（在 `creator-skills` 仓库根目录执行）
 
 ```bash
+# 回退到 v3.1
+git checkout video-script-v3.1 -- skills/视频文稿-游戏直播教学 skills/asr-transcript-breakdown
+
 # 回退到 v3.0
 git checkout video-script-v3.0 -- skills/视频文稿-游戏直播教学 skills/asr-transcript-breakdown
 
@@ -65,8 +90,8 @@ git checkout video-script-v2.1 -- skills/视频文稿-游戏直播教学
 # 回退到 v2.0
 git checkout video-script-v2.0 -- skills/视频文稿-游戏直播教学
 
-# 恢复最新 v3.1
-rm -rf skills/视频文稿-游戏直播教学 && git checkout video-script-v3.1 -- skills/视频文稿-游戏直播教学 skills/asr-transcript-breakdown
+# 恢复最新 v3.2
+rm -rf skills/视频文稿-游戏直播教学 && git checkout video-script-v3.2 -- skills/视频文稿-游戏直播教学 skills/asr-transcript-breakdown
 ```
 
 > 提醒：如只需临时查阅某历史版而不修改工作区，可用 `git show video-script-v3.0:skills/视频文稿-游戏直播教学/SKILL.md`。

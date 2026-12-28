@@ -55,7 +55,7 @@ flowchart LR
 | Skill | 路径 | 功能简介 | 依赖 / 备注 |
 |---|---|---|---|
 | **`asr-transcript-breakdown`** | [`skills/asr-transcript-breakdown`](skills/asr-transcript-breakdown/SKILL.md) | 双模式（v3.1）：模式一对 ASR 逐字稿低程度纠错、补标点、禁用破折号并做大纲进阶分色拆解；模式二面向洗稿审阅，如实事后映射逐段逐句大白话意图、`原稿原意 → 直播对位点` 对照、修正优先级标灰虚段，强制校验表格列数/状态非空与完整词组 `<span>` 着色 | 依赖 [`lark-cli`](https://github.com/larksuite/cli)（`lark-doc`） |
-| **`视频文稿-游戏直播教学`** | [`skills/视频文稿-游戏直播教学`](skills/视频文稿-游戏直播教学/SKILL.md) | 游戏直播教学口播稿 v3.1：硬权限隔离双模型分工（Claude 只审客观事实/痛点/合规 × Gemini Carbon 掌管去精致化松弛口语）、反AI腔/排比/三段式小八股、真直播痛点对位与6条业务红线、嵌入 `asr-transcript-breakdown` 模式二子页、15 期历史库学神禁皮与 `lint_script.py`（放行口语 + `AI_TONE_RE` + 零破折号）、前置联网跨年与飞书双子页排期（[CHANGELOG](skills/视频文稿-游戏直播教学/CHANGELOG.md)） | 依赖 `asr-transcript-breakdown` 与 `lark-cli`；历史版本见 Tag `video-script-v1.0` / `v2.0` / `v2.1` / `v3.0` / `v3.1` |
+| **`视频文稿-游戏直播教学`** | [`skills/视频文稿-游戏直播教学`](skills/视频文稿-游戏直播教学/SKILL.md) | 游戏直播教学口播稿 v3.2：置顶最高优先级语感真源《大飞老师亲笔语感基准与删改刀法》（EPL-20 亲笔 Before vs After 对照 + 5 条亲笔刀法：90% 金句保真、砍操作说明书严控原稿 0.85～1.15 倍、真行话直给、适度软植入、标准业务转化收尾）+ 硬权限隔离双模型分工 + 6 条直播红线 + 嵌入 `asr-transcript-breakdown` 模式二 + `lint_script.py` 防发胖与 `AI_TONE_RE` 拦截（[CHANGELOG](skills/视频文稿-游戏直播教学/CHANGELOG.md)） | 依赖 `asr-transcript-breakdown` 与 `lark-cli`；历史版本见 Tag `video-script-v1.0` / `v2.0` / `v2.1` / `v3.0` / `v3.1` / `v3.2` |
 
 ### 2. 视频素材采集与回放下载
 
