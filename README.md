@@ -54,8 +54,8 @@ flowchart LR
 
 | Skill | 路径 | 功能简介 | 依赖 / 备注 |
 |---|---|---|---|
-| **`asr-transcript-breakdown`** | [`skills/asr-transcript-breakdown`](skills/asr-transcript-breakdown/SKILL.md) | 双模式：模式一对 ASR 逐字稿低程度纠错、补标点、禁用破折号并做大纲进阶分色拆解；模式二面向洗稿审阅，输出逐段逐句大白话意图、`原稿原意 → 直播对位点` 对照、待删虚段标灰与六色 `text-color` 审阅视图 | 依赖 [`lark-cli`](https://github.com/larksuite/cli)（`lark-doc`） |
-| **`视频文稿-游戏直播教学`** | [`skills/视频文稿-游戏直播教学`](skills/视频文稿-游戏直播教学/SKILL.md) | 游戏直播教学口播稿 v3.0：Claude 搭框与六维毒舌终审 × Gemini Carbon 执笔、真直播痛点等价对位、嵌入 `asr-transcript-breakdown` 模式二子页、14+ 期历史库学神禁皮与反套话/黑话/破折号拦截、前置联网事实映射与飞书双子页归档（[CHANGELOG](skills/视频文稿-游戏直播教学/CHANGELOG.md)） | 依赖 `asr-transcript-breakdown` 与 `lark-cli`；历史版本见 Tag `video-script-v1.0` / `v2.0` / `v2.1` / `v3.0` |
+| **`asr-transcript-breakdown`** | [`skills/asr-transcript-breakdown`](skills/asr-transcript-breakdown/SKILL.md) | 双模式（v3.1）：模式一对 ASR 逐字稿低程度纠错、补标点、禁用破折号并做大纲进阶分色拆解；模式二面向洗稿审阅，如实事后映射逐段逐句大白话意图、`原稿原意 → 直播对位点` 对照、修正优先级标灰虚段，强制校验表格列数/状态非空与完整词组 `<span>` 着色 | 依赖 [`lark-cli`](https://github.com/larksuite/cli)（`lark-doc`） |
+| **`视频文稿-游戏直播教学`** | [`skills/视频文稿-游戏直播教学`](skills/视频文稿-游戏直播教学/SKILL.md) | 游戏直播教学口播稿 v3.1：硬权限隔离双模型分工（Claude 只审客观事实/痛点/合规 × Gemini Carbon 掌管去精致化松弛口语）、反AI腔/排比/三段式小八股、真直播痛点对位与6条业务红线、嵌入 `asr-transcript-breakdown` 模式二子页、15 期历史库学神禁皮与 `lint_script.py`（放行口语 + `AI_TONE_RE` + 零破折号）、前置联网跨年与飞书双子页排期（[CHANGELOG](skills/视频文稿-游戏直播教学/CHANGELOG.md)） | 依赖 `asr-transcript-breakdown` 与 `lark-cli`；历史版本见 Tag `video-script-v1.0` / `v2.0` / `v2.1` / `v3.0` / `v3.1` |
 
 ### 2. 视频素材采集与回放下载
 
