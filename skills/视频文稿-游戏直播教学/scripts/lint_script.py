@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """
-视频文稿-游戏直播教学 v2.1 体检脚本 (lint_script.py)
+视频文稿-游戏直播教学 v3.0 体检脚本 (lint_script.py)
 
-只拦机械错误，其余全部是提示：
-  硬错（返回 1）：空稿、Markdown 符号残留（**、行首 #、>、-、|）。
-  提示（默认返回 0）：高频疲劳套话（自我背书/旧模板口癖/复读评论区结尾）、要点序号重复或跳号、
-                      要点句超过 10 字、疑似留余地的话、收益说法、要点块段尾语气词、正文中途求赞、
-                      超长气口、长括号注释、斜杠、重复标点、违和称呼。
-  作者的序号写法很杂（“第二个雷点：”“第四点就是”“第二种，”，一篇里还可能有两组序号），
-  贴原清单体也不拆独立小标题，所以序号与要点句长度只做提示。
-  加 --strict 时提示也返回 1。
+硬错（返回 1）：空稿、Markdown 符号残留（**、行首 #、>、-、|）、破折号残留（—— 或 —）。
+提示（默认返回 0，加 --strict 时返回 1）：
+  高频疲劳套话（自我资历背书 / 老运营 / 七八百个 / 醒醒吧 / 今晚开播就能用上 / 评论区帮你看）、
+  廉价营销黑话（搞米 / 挣米 / 搞点米 / 搞到米，建议改用“变现 / 挣这份钱 / 吃这碗饭”）、
+  要点序号重复或跳号、要点句超过 10 字、疑似留余地的话、具体收益承诺说法、
+  要点块段尾语气词、正文中途求赞、超长气口、长括号注释、斜杠、重复标点、违和称呼。
 
-提示只是让人看一眼：对标原稿自带的松弛口语词、示范台词、故意反差均可放行；
-但非原稿自带、用户未指定的 [疲劳套话] 必须清理。
+注意：
+  主页面可录制纯净口播终稿必须通过 `lint_script.py --strict`（0 报错、0 提示、0 破折号）。
 """
 import argparse
 import re
@@ -27,25 +25,35 @@ POINT_RE = re.compile(
     r"^\s*第([一二三四五六七八九十]{1,3}|\d{1,2})(点|步|条|招|板斧|种|个[^\s，,：:、]{0,2})?\s*(?:[，,：:、]|就是)\s*(.*)$"
 )
 
-# 高频疲劳套话黑名单（注意“五六年”仅匹配自我资历背书语境，防误伤“某游戏运营了五六年”等正常行业表述）
+# 高频疲劳套话 + 廉价营销黑话黑名单
+# 注：五六年仅匹配自我资历背书语境，防误伤“某游戏运营了五六年”等客观行业表述
 CLICHE_RE = re.compile(
     r"(?:做|干|入行|深耕)[^，,。！？!?\n]{0,8}五六年"
     r"|(?:做|干|入行|深耕)了?五六年(?:的)?(?:直播|运营|这行|主播)"
     r"|带过[^，,。！？!?\n]{0,10}七八百"
+    r"|七八百个"
     r"|没有一千[，,、\s]*也有七八百"
-    r"|作为一个老运营|从老运营的视角|我们内部带新手起号"
-    r"|醒醒吧(?:兄弟)?"
-    r"|今晚开播就能用上|大全套全部给你|告别个位数在线"
-    r"|(?:打|发|留)在?评论区[，,\s]*我来帮你(?:看|解决)"
+    r"|老运营"
+    r"|我们内部带新手起号"
+    r"|醒醒吧"
+    r"|今晚开播就能用上"
+    r"|大全套全部给你"
+    r"|告别个位数在线"
+    r"|(?:打|发|留)在?评论区[^。！？!?\n]{0,6}帮你(?:看|解决)"
     r"|卡在哪一(?:步|关)[^。！？!?\n]{0,16}(?:打|发|留)在?评论区"
+    r"|搞[点到]?米|挣[点到]?米"
 )
+
+# 破折号硬禁（同步 asr-transcript-breakdown 与飞书 XML 铁律）
+DASH_RE = re.compile(r"——|—")
 
 HEDGE_RE = re.compile(
     r"最好|也许|或许|我觉得|个人觉得|个人建议|因人而异|不好说|不敢打包票|仅供参考|说不定|大概率|"
     r"应该是吧|我也没整明白|我也不太懂|我也没整太通透|失败主播|可能"
 )
+# 移除泛词“变现”（v3.0 推荐用“变现 / 挣这份钱 / 吃这碗饭”替代廉价黑话“搞米/挣米”）
 INCOME_RE = re.compile(
-    r"月入|年入|日入|收入|收益|变现|回本|月薪|提现|分成|能赚\S{0,4}[钱万千]|赚了\S{0,4}[钱万千]|\d+\s*万"
+    r"月入|年入|日入|收入|收益|回本|月薪|提现|分成|能赚\S{0,4}[钱万千]|赚了\S{0,4}[钱万千]|\d+\s*万"
 )
 CTA_RE = re.compile(r"点赞|收藏|三连|点个关注|点点关注|求关注|求个关注")
 CRINGE_RE = re.compile(r"宝宝|宝子|柴柴|亲们|小伙伴们|集美")
@@ -114,7 +122,6 @@ def lint(text: str, max_clause: int, max_headline: int):
             counts[c[2]] = counts.get(c[2], 0) + 1
         best = max(counts, key=lambda k: (counts[k], k != ""))
         points = [c for c in cands if c[2] == best]
-        # 作者会混用“第二，”和“第三点，”：别的写法只用来补主序列缺的号
         have = {p[1] for p in points}
         for c in cands:
             if c[2] != best and c[1] not in have and 0 < c[1] <= len(points) + 1:
@@ -154,7 +161,7 @@ def lint(text: str, max_clause: int, max_headline: int):
         h = headline_of(p[3])
         u = units(h)
         if u > max_headline:
-            hints.append(f"[L{p[0]} 要点句偏长] 「{h}」约 {u} 字（建议 ≤{max_headline}，贴原清单体可放行）")
+            hints.append(f"[L{p[0]} 要点句偏长] 「{h}」约 {u} 字（建议 ≤{max_headline}，贴原无小标题清单体可放行）")
 
     # 4. 要点块段尾
     for name, a, b in blocks:
@@ -171,15 +178,23 @@ def lint(text: str, max_clause: int, max_headline: int):
         elif not re.search(r"[。！？!?…”」]$", last):
             hints.append(f"[{name} 段尾] 最后一句没有句末标点：「{last[-20:]}」")
 
-    # 5. 逐行提示
+    # 5. 逐行检查
     for i, ln in numbered:
         in_ending = i >= ending_start
         if MD_RE.search(ln):
             errors.append(f"[L{i} Markdown 残留] 「{ln.strip()[:24]}」口播念不出来")
+        for m in DASH_RE.finditer(ln):
+            errors.append(f"[L{i} 破折号禁用] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())} → 请改为逗号、句号或单个半角空格")
         for m in CLICHE_RE.finditer(ln):
-            hints.append(
-                f"[L{i} 疲劳套话] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())} → 原稿无此话或用户未指定时严禁机械硬塞"
-            )
+            word = m.group(0)
+            if re.fullmatch(r"(?:搞|挣)[点到]?米", word):
+                hints.append(
+                    f"[L{i} 廉价营销黑话] 「{word}」：{snippet(ln, m.start(), m.end())} → 改为“变现 / 挣这份钱 / 吃这碗饭”"
+                )
+            else:
+                hints.append(
+                    f"[L{i} 疲劳套话] 「{word}」：{snippet(ln, m.start(), m.end())} → 原稿无此话或用户未指定时严禁机械硬塞"
+                )
         for m in HEDGE_RE.finditer(ln):
             hints.append(f"[L{i} 疑似留余地] 「{m.group(0)}」：{snippet(ln, m.start(), m.end())}")
         for m in INCOME_RE.finditer(ln):
@@ -214,11 +229,11 @@ def lint(text: str, max_clause: int, max_headline: int):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="游戏直播教学口播稿体检（v2.1：只拦机械错误 + 疲劳套话告警）")
+    ap = argparse.ArgumentParser(description="游戏直播教学口播稿体检（v3.0：零破折号硬拦 + 疲劳套话/廉价营销黑话拦截）")
     ap.add_argument("file", type=Path)
     ap.add_argument("--max-clause", type=int, default=24, help="单个气口的提示阈值（默认 24 字）")
     ap.add_argument("--max-headline", type=int, default=10, help="要点句的提示阈值（默认 10 字）")
-    ap.add_argument("--strict", action="store_true", help="提示也返回非零")
+    ap.add_argument("--strict", action="store_true", help="提示也返回非零（主页面终稿要求 --strict 通过）")
     args = ap.parse_args()
 
     if not args.file.is_file():
@@ -228,7 +243,7 @@ def main() -> int:
     text = args.file.read_text(encoding="utf-8")
     errors, hints, infos, stats = lint(text, args.max_clause, args.max_headline)
 
-    print(f"=== 口播稿体检: {args.file.name} ===")
+    print(f"=== 口播稿体检 (v3.0): {args.file.name} ===")
     if stats:
         mins = stats["chars"] / SPEECH_RATE_PER_MIN
         print(f"非空行 {stats['lines']} | 要点 {stats['points']} 个 | 约 {stats['chars']} 字 | "
@@ -240,7 +255,7 @@ def main() -> int:
         for e in errors:
             print(f"  ✗ {e}")
     if hints:
-        print(f"\n[看一眼 x{len(hints)}]（原稿口语词、示范台词、故意反差可放行；非原稿自带的疲劳套话必须清掉）")
+        print(f"\n[看一眼 x{len(hints)}]（主页面定稿须 0 提示通过 --strict；非原稿自带的疲劳套话与搞米/挣米必须清零）")
         for h in hints:
             print(f"  ! {h}")
     if infos:

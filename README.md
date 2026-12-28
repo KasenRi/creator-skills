@@ -17,8 +17,11 @@ npx skills add KasenRi/creator-skills -y -g
 ### 按需安装单个 Skill
 
 ```bash
-# ASR 逐字稿清洗 + 大纲进阶拆解 + 飞书文档纯文字分色标注
+# ASR 逐字稿清洗 + 大纲/逐句意图分色拆解（双模式）
 npx skills add KasenRi/creator-skills --skill asr-transcript-breakdown -y -g
+
+# 游戏直播教学口播稿洗稿、双模型审改与严格体检
+npx skills add KasenRi/creator-skills --skill 视频文稿-游戏直播教学 -y -g
 
 # 抖音关键词采集 + 下载 + 转写 + 飞书知识库入库
 npx skills add KasenRi/creator-skills --skill douyin-collect-to-feishu -y -g
@@ -39,7 +42,7 @@ npx skills add KasenRi/creator-skills --skill xiaoyunque -y -g
 
 ```mermaid
 flowchart LR
-    A["素材采集 / 回放捕获<br/>douyin-collect-to-feishu<br/>browser-hls-download"] --> B["ASR 清洗与结构拆解<br/>asr-transcript-breakdown"]
+    A["素材采集 / 回放捕获<br/>douyin-collect-to-feishu<br/>browser-hls-download"] --> B["文案拆解与洗稿<br/>asr-transcript-breakdown<br/>视频文稿-游戏直播教学"]
     B --> C["AI 视频规划与生成<br/>updream / xiaoyunque"]
 ```
 
@@ -51,7 +54,8 @@ flowchart LR
 
 | Skill | 路径 | 功能简介 | 依赖 / 备注 |
 |---|---|---|---|
-| **`asr-transcript-breakdown`** | [`skills/asr-transcript-breakdown`](skills/asr-transcript-breakdown/SKILL.md) | 对 ASR 语音转写逐字稿做低程度纠错、补标点、规范换行换段、禁用破折号；按「大纲进阶」结构输出纯黑层级大纲，并在飞书云文档中对正文进行纯文字变色标注（所有解释类保持默认黑色，仅非标准结构标注释） | 依赖 [`lark-cli`](https://github.com/larksuite/cli)（`lark-doc`） |
+| **`asr-transcript-breakdown`** | [`skills/asr-transcript-breakdown`](skills/asr-transcript-breakdown/SKILL.md) | 双模式：模式一对 ASR 逐字稿低程度纠错、补标点、禁用破折号并做大纲进阶分色拆解；模式二面向洗稿审阅，输出逐段逐句大白话意图、`原稿原意 → 直播对位点` 对照、待删虚段标灰与六色 `text-color` 审阅视图 | 依赖 [`lark-cli`](https://github.com/larksuite/cli)（`lark-doc`） |
+| **`视频文稿-游戏直播教学`** | [`skills/视频文稿-游戏直播教学`](skills/视频文稿-游戏直播教学/SKILL.md) | 游戏直播教学口播稿 v3.0：Claude 搭框与六维毒舌终审 × Gemini Carbon 执笔、真直播痛点等价对位、嵌入 `asr-transcript-breakdown` 模式二子页、14+ 期历史库学神禁皮与反套话/黑话/破折号拦截、前置联网事实映射与飞书双子页归档（[CHANGELOG](skills/视频文稿-游戏直播教学/CHANGELOG.md)） | 依赖 `asr-transcript-breakdown` 与 `lark-cli`；历史版本见 Tag `video-script-v1.0` / `v2.0` / `v2.1` / `v3.0` |
 
 ### 2. 视频素材采集与回放下载
 
@@ -92,8 +96,14 @@ creator-skills/
     │   ├── SKILL.md
     │   ├── references/
     │   └── scripts/
-    └── xiaoyunque/
+    ├── xiaoyunque/
+    │   ├── SKILL.md
+    │   ├── references/
+    │   └── scripts/
+    └── 视频文稿-游戏直播教学/
         ├── SKILL.md
+        ├── CHANGELOG.md
+        ├── examples/
         ├── references/
         └── scripts/
 ```
